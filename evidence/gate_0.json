@@ -1,7 +1,7 @@
 {
   "gate": 0,
   "status": "blocked",
-  "recorded_at": "2026-11-22",
+  "recorded_at": "2026-11-28",
   "scope": {
     "provider": "Fyers",
     "route": "OpenAlgo Analyzer Mode",
@@ -181,8 +181,36 @@
       "note": "All five cases pass. Negative control (Analyzer OFF) confirms Fyers function is called, proving the test can detect live calls."
     },
     "force_live_bypass_audit": {
-      "status": "NOT_RUN",
-      "note": "Audit of force_live=True bypass in OpenAlgo. References: services/place_order_service.py:167 (Analyzer Mode bypass), services/strategy_module/order_dispatch.py:551-554 (live strategy run bypass), openscript_host/openscript_runner.py:2466-2475 (OpenScript runner)."
+      "status": "COMPLETE",
+      "audited_by": "Bluejay",
+      "audited_on": "2026-11-28",
+      "openalgo_version": "2.0.3.3",
+      "git_revision": "a1b9e32506bce21403a8614dddeed0ab61fd519a",
+      "findings": {
+        "strategy_module": {
+          "file": "vendor/openalgo/services/strategy_module/order_dispatch.py",
+          "lines": "551-554",
+          "uses_force_live": true,
+          "respects_analyzer_mode": false,
+          "bypass_type": "intentional_documented",
+          "comment": "The run already decided this is live. Without force_live the platform-wide analyzer toggle would divert it to the sandbox, which reports success and leaves a real position orphaned."
+        },
+        "openscript_runner": {
+          "file": "vendor/openalgo/openscript_host/openscript_runner.py",
+          "lines": "2466-2475",
+          "uses_force_live": false,
+          "respects_analyzer_mode": true,
+          "bypass_type": "none",
+          "comment": "Nothing here passes `force_live` and there is no way to make it. The order path reads the platform's analyzer toggle before anything else. This runner deliberately does not take force_live."
+        },
+        "place_order_service_guard": {
+          "file": "vendor/openalgo/services/place_order_service.py",
+          "lines": "167-180",
+          "guard_logic": "if get_analyze_mode() and not force_live: -> sandbox_place_order()"
+        }
+      },
+      "gate_0_implication": "Pulse must not use the Strategy Module for paper trading or research runs (it would place real orders). Pulse must use Route B (OpenAlgo Analyzer Mode) via standard API routes (/api/v1/placeorder, etc.) which respect the Analyzer Mode guard. The OpenScript Runner is safe for paper trading as it follows the platform toggle.",
+      "documentation": "docs/force_live_audit.md"
     },
     "broker_orderbook_visibility_docs": {
       "status": "DOCUMENTED",
@@ -244,13 +272,28 @@
       "scope": "Pulse-owned files excluding vendor/, evidence/, tests/, instructions.md, AGENTS.md and skill files",
       "search_result": "rg exited 1 with no output (no matches)"
     },
-    "nse_regular_session": "NOT_RUN",
-    "quiet_account_window": "NOT_RUN",
-    "broker_orderbook_before_snapshot": "NOT_RUN",
-    "broker_orderbook_after_snapshot": "NOT_RUN",
-    "virtual_order_record": "NOT_RUN",
+    "nse_regular_session": {
+      "status": "ENVIRONMENT_NOT_READY",
+      "note": "Requires running OpenAlgo instance with Fyers credentials to verify current time is within NSE regular market hours (09:15-15:30 IST). Environment not provisioned."
+    },
+    "quiet_account_window": {
+      "status": "ENVIRONMENT_NOT_READY",
+      "note": "Requires running OpenAlgo instance with Fyers credentials to verify account has no open positions and no pending orders. Environment not provisioned."
+    },
+    "broker_orderbook_before_snapshot": {
+      "status": "ENVIRONMENT_NOT_READY",
+      "note": "Requires running OpenAlgo instance with Fyers credentials to capture order book via GET /api/v1/orderbook before test order. Environment not provisioned."
+    },
+    "broker_orderbook_after_snapshot": {
+      "status": "ENVIRONMENT_NOT_READY",
+      "note": "Requires running OpenAlgo instance with Fyers credentials to capture order book via GET /api/v1/orderbook after test order. Environment not provisioned."
+    },
+    "virtual_order_record": {
+      "status": "ENVIRONMENT_NOT_READY",
+      "note": "Requires running OpenAlgo instance with Fyers credentials to place 1 RELIANCE share (MIS, Market Buy) via Analyzer Mode and verify sandbox record. Environment not provisioned."
+    },
     "part_a": "PASS",
-    "part_b": "NOT_RUN",
+    "part_b": "ENVIRONMENT_NOT_READY",
     "gate_check": {
       "status": "PASS",
       "command": "uv run python scripts/gate_check.py --gate 0",
@@ -271,13 +314,9 @@
     }
   },
   "blockers": [
-    "force_live bypass audit not completed (strategy-module live orders ignore Analyzer Mode)",
-    "NSE regular session check not run (Part B)",
-    "Quiet account window check not run (Part B)",
-    "Broker order-book before snapshot not captured (Part B)",
-    "Broker order-book after snapshot not captured (Part B)",
-    "Virtual order record not created (Part B)",
-    "Part B checks all NOT_RUN"
+    "Part B checks require running OpenAlgo instance with Fyers credentials (ENVIRONMENT_NOT_READY)",
+    "OpenAlgo VM with static IP not provisioned",
+    "Fyers API credentials not configured in this environment"
   ],
   "credentials_recorded": false
 }
